@@ -1,0 +1,63 @@
+name: 📱 Build & Release Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    name: Build Android APK (EAS Cloud)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: 🛠️ Checkout code
+        uses: actions/checkout@v4
+
+      - name: ⚙️ Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: 📦 Install dependencies
+        run: |
+          cd kaizen-app-main
+          npm install --legacy-peer-deps
+
+      - name: 🔐 Login to Expo EAS
+        env:
+          EAS_TOKEN: ${{ secrets.EAS_TOKEN }}
+        run: |
+          npm install -g eas-cli 2>/dev/null || echo "eas-cli may already be global"
+          eas login --token $EAS_TOKEN
+
+      - name: 📱 Build Android APK via EAS Cloud
+        env:
+          EAS_TOKEN: ${{ secrets.EAS_TOKEN }}
+        run: |
+          cd kaizen-app-main
+          echo "🔨 Starting EAS Build for Android (this takes 10-15 minutes)..."
+          eas build -p android --profile preview --outdated
+          echo "✅ Build triggered - check Expo dashboard or email for completion"
+
+      - name: 📋 Provide Build Instructions
+        run: |
+          echo "=========================================="
+          echo "⚠️  EAS Build requires free Expo account"
+          echo "=========================================="
+          echo ""
+          echo "To get your APK:"
+          echo "1. Go to: https://expo.dev/accounts"
+          echo "2. Create free Expo account (if you don't have one)"
+          echo "3. Get your EAS_TOKEN from: https://expo.dev/settings/tokens"
+          echo "4. Add it as a GitHub secret: EAS_TOKEN"
+          echo "5. Re-push to trigger this workflow again"
+          echo ""
+          echo "OR, simpler option (no extra account needed):"
+          echo "  - Just use Expo Go on your phone!"
+          echo "  - Run: npx expo start -c"
+          echo "  - Scan QR with Expo Go app"
+          echo "  - No APK needed to read manga ✅"
+          echo "=========================================="
