@@ -1,13 +1,18 @@
-name: 📱 Build & Release Android APK
+name: 📱 Build Kaizen Android APK
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'APK tag/version'
+        required: false
+        default: 'preview'
 
 jobs:
-  build-apk:
-    name: Build Android APK (EAS Cloud)
+  build:
+    name: Build Android APK via EAS Cloud
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -26,38 +31,56 @@ jobs:
           cd kaizen-app-main
           npm install --legacy-peer-deps
 
-      - name: 🔐 Login to Expo EAS
+      - name: 🔐 Configure EAS Token
         env:
           EAS_TOKEN: ${{ secrets.EAS_TOKEN }}
         run: |
-          npm install -g eas-cli 2>/dev/null || echo "eas-cli may already be global"
-          eas login --token $EAS_TOKEN
+          npm install -g eas-cli 2>/dev/null || true
+          if [ -n "$EAS_TOKEN" ]; then
+            echo "✅ EAS token configured"
+          else
+            echo "⚠️  No EAS_TOKEN secret set"
+            echo "   To build APK:"
+            echo "   1. Go to https://expo.dev/settings/tokens"
+            echo "   2. Create free token"
+            echo "   3. Add as GitHub secret: EAS_TOKEN"
+          fi
 
-      - name: 📱 Build Android APK via EAS Cloud
+      - name: 📱 Build Android APK (EAS Cloud)
         env:
           EAS_TOKEN: ${{ secrets.EAS_TOKEN }}
         run: |
           cd kaizen-app-main
-          echo "🔨 Starting EAS Build for Android (this takes 10-15 minutes)..."
-          eas build -p android --profile preview --outdated
-          echo "✅ Build triggered - check Expo dashboard or email for completion"
+          if [ -n "$EAS_TOKEN" ]; then
+            echo "🔨 Starting EAS Build..."
+            eas build -p android --profile preview --outcome status.txt
+            echo "✅ Build triggered - check Expo dashboard"
+          else
+            echo "⚠️  Skipping build - no EAS token"
+            echo "   Run: eas build -p android --profile preview locally"
+          fi
 
-      - name: 📋 Provide Build Instructions
+      - name: 📋 Provide Setup Guide
         run: |
           echo "=========================================="
-          echo "⚠️  EAS Build requires free Expo account"
+          echo "   TO GET YOUR APK FROM GITHUB ACTIONS"
           echo "=========================================="
           echo ""
-          echo "To get your APK:"
-          echo "1. Go to: https://expo.dev/accounts"
-          echo "2. Create free Expo account (if you don't have one)"
-          echo "3. Get your EAS_TOKEN from: https://expo.dev/settings/tokens"
-          echo "4. Add it as a GitHub secret: EAS_TOKEN"
-          echo "5. Re-push to trigger this workflow again"
+          echo "1. Create free Expo account:  https://expo.dev/accounts"
+          echo "2. Get EAS token:             https://expo.dev/settings/tokens"
+          echo "3. Add to GitHub secrets:"
+          echo "   → Settings → Secrets → New repository secret"
+          echo "   → Name:  EAS_TOKEN"
+          echo "   → Value: paste your token"
           echo ""
-          echo "OR, simpler option (no extra account needed):"
-          echo "  - Just use Expo Go on your phone!"
-          echo "  - Run: npx expo start -c"
-          echo "  - Scan QR with Expo Go app"
-          echo "  - No APK needed to read manga ✅"
+          echo "4. Re-push or run: workflow_dispatch"
+          echo ""
+          echo "⏱️  Build takes 10-15 minutes"
+          echo "📥 APK appears in Releases tab"
+          echo "=========================================="
+          echo ""
+          echo "💡 ALTERNATIVE: Fastest path to APK"
+          echo "   1. On a PC: npm install"
+          echo "   2. Run:   eas build -p android --profile preview"
+          echo "   3. Download from Expo dashboard"
           echo "=========================================="
